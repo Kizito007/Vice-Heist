@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vice Heist: AI Pursuit</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23140a26'/><path d='M3 10l2-4h6l2 4v2H3z' fill='%23ff3fb4'/></svg>" />
+  <link rel="stylesheet" href="/src/ui/style.css" />
+</head>
+<body>
+  <canvas id="view3d"></canvas>
+  <canvas id="view2d" hidden></canvas>
+  <div id="hud" hidden>
+    <section class="top-left">
+      <div class="cash"><b id="cash">$0</b><span id="target"></span></div>
+      <div class="meter target"><i id="cash-bar"></i></div>
+      <div class="heat" id="heat" role="img"></div>
+      <label><span data-t="armor"></span><div class="meter hp"><i id="hp"></i></div></label>
+      <label><span data-t="nitro"></span><div class="meter nitro"><i id="nitro"></i></div></label>
+    </section>
+    <section class="top-right">
+      <div class="speed"><b id="speed">0</b> <span data-t="mph"></span></div>
+      <div class="brain" id="brain">
+        <h2 data-t="brainTitle"></h2>
+        <p id="brain-next"></p>
+        <p id="brain-score"></p>
+        <p id="brain-habit"></p>
+      </div>
+    </section>
+    <p id="objective" aria-live="polite"></p>
+    <div id="toast"></div>
+    <section class="bottom-left"><h2 data-t="radio"></h2><ol id="radio"></ol></section>
+    <canvas id="minimap" width="360" height="240"></canvas>
+    <div id="arrow"></div>
+    <div id="touch">
+      <div><button data-touch="left">◀</button><button data-touch="right">▶</button></div>
+      <div><button data-touch="brake">■</button><button data-touch="drift">◎</button><button data-touch="nitro">▲</button></div>
+    </div>
+  </div>
+  <div id="flash"></div>
+  <main id="screen"></main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
