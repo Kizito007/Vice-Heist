@@ -16,7 +16,7 @@ const SKIDS = 320;
 
 /** Draws the simulation in 3D. Reads from the sim, never writes to it. */
 export function createRenderer3D(canvas) {
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: !matchMedia('(pointer: coarse)').matches, powerPreference: 'high-performance' });
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.toneMappingExposure = 1.15;
   const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1500);
@@ -30,13 +30,13 @@ export function createRenderer3D(canvas) {
 
   const composer = new EffectComposer(gl);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 0.72);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.5, 0.72);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   // ---- pooled objects ----
   const flatQuad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const ribbons = Array.from({ length: 48 }, () => new THREE.Mesh(flatQuad, glow(0xff3fb4, 0.5)));
   const ringShape = new THREE.RingGeometry(4, 5, 32).rotateX(-Math.PI / 2);
   const rings = Array.from({ length: 8 }, () => new THREE.Mesh(ringShape, glow(0x4aa3ff, 0.9)));
@@ -46,7 +46,10 @@ export function createRenderer3D(canvas) {
   const cash = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 1.6), new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb020, emissiveIntensity: 0.9 }));
   const exitBeam = new THREE.Mesh(column, glow(0x5dffa0, 0.3));
   exitBeam.scale.set(7, 1.6, 7);
-  scene.add(...ribbons, ...rings, lootBeam, cash, exitBeam);
+  const echoBeam = new THREE.Mesh(column, glow(0x38e1ff, 0.25));
+  echoBeam.scale.set(0.8, 1, 0.8);
+  echoBeam.visible = false;
+  scene.add(echoBeam, ...ribbons, ...rings, lootBeam, cash, exitBeam);
 
   const sparkPos = new Float32Array(SPARKS * 3).fill(-99);
   const sparkCol = new Float32Array(SPARKS * 3);
@@ -68,10 +71,12 @@ export function createRenderer3D(canvas) {
   let sim = null;
   let city = null;
   let cars = new Map();
+  let upright = false; // phone held vertically: widen the view
   let shake = 0;
   let clock = 0;
   let heading = 0;
-  const governor = createGovernor(2);
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const governor = createGovernor(phone ? 2 : 3);
   const at = new THREE.Vector3();
   const look = new THREE.Vector3();
 
@@ -113,6 +118,8 @@ export function createRenderer3D(canvas) {
     shake = 0;
     sim.bus.on('loot', (e) => burst(e.x, e.y, '#ffd166', 40));
     sim.bus.on('takedown', (e) => { burst(e.x, e.y, '#7fe9ff', 60); shake = 1.3; });
+    sim.bus.on('echoHit', (e) => { burst(e.x, e.y, '#7fe9ff', 50); shake = 1; });
+    sim.bus.on('caught', (e) => { burst(e.x, e.y, '#38e1ff', 120); shake = 1.8; });
     sim.bus.on('impact', (e) => { burst(e.x, e.y, '#ffb347', 10); shake = Math.max(shake, clamp(e.impact / 500, 0, 0.8)); });
     sim.bus.on('damage', () => { shake = Math.max(shake, 0.8); });
     sim.bus.on('wrecked', (e) => { burst(e.x, e.y, '#ff5a3c', 120); shake = 2; });
@@ -162,7 +169,7 @@ export function createRenderer3D(canvas) {
   }
 
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, [0.7, 1, 1.5][governor.level]);
+    const ratio = Math.min(devicePixelRatio || 1, [0.55, 0.85, 1, 1.5][governor.level]);
     const size = gl.getSize(new THREE.Vector2());
     if (size.x === innerWidth && size.y === innerHeight && gl.getPixelRatio() === ratio) return;
     gl.setPixelRatio(ratio);
@@ -170,6 +177,7 @@ export function createRenderer3D(canvas) {
     composer.setPixelRatio(ratio);
     composer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
+    upright = camera.aspect < 1;
     camera.updateProjectionMatrix();
   }
 
@@ -180,13 +188,17 @@ export function createRenderer3D(canvas) {
     if (!sim) return;
     const { player, world } = sim;
     const live = new Set();
-    const me = placeCar('player', 'player', player, alpha, live);
-    for (const u of sim.police) {
-      const m = placeCar(`p${u.id}`, 'police', u, alpha, live);
-      const flash = Math.floor(clock * 7 + u.id) % 2 === 0;
-      m.userData.red.visible = u.stun <= 0 && flash;
-      m.userData.blue.visible = u.stun <= 0 && !flash;
+    const hunting = sim.mode === 'hunt';
+    const me = placeCar('player', hunting ? 'police' : 'player', player, alpha, live);
+    for (const u of hunting ? [player, ...sim.police] : sim.police) {
+      const m = u === player ? me : placeCar(`p${u.id}`, 'police', u, alpha, live);
+      const flash = Math.floor(clock * 7 + (u.id ?? 0)) % 2 === 0;
+      m.userData.red.visible = !(u.stun > 0) && flash;
+      m.userData.blue.visible = !(u.stun > 0) && !flash;
     }
+    for (const c of sim.tigers) placeCar(`g${c.id}`, 'tiger', c, alpha, live).userData.bag.visible = Boolean(c.carrying);
+    echoBeam.visible = Boolean(sim.echo) && sim.running;
+    if (sim.echo) echoBeam.position.copy(placeCar('echo', 'echo', sim.echo, alpha, live).position);
     for (const c of sim.traffic) placeCar(`t${c.id}`, 'traffic', c, alpha, live);
     for (const [key, m] of cars) if (!live.has(key)) { scene.remove(m); cars.delete(key); }
 
@@ -210,7 +222,7 @@ export function createRenderer3D(canvas) {
     shake = Math.max(0, shake - dt * 3);
     camera.position.set(at.x + (Math.random() - 0.5) * shake, at.y + (Math.random() - 0.5) * shake, at.z + (Math.random() - 0.5) * shake);
     camera.lookAt(look);
-    const fov = 56 + fast * 9 + (player.nitroOn ? 6 : 0);
+    const fov = (upright ? 74 : 56) + fast * 9 + (player.nitroOn ? 6 : 0);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-5 * dt)); camera.updateProjectionMatrix(); }
     sky.position.set(px, 0, pz);
 
@@ -222,7 +234,7 @@ export function createRenderer3D(canvas) {
         const y = lerp(pz, camera.position.z, k / 5) * UNIT;
         hidden = x > b.x - 16 && x < b.x + b.w + 16 && y > b.y - 16 && y < b.y + b.h + 16;
       }
-      b.mesh.scale.y = lerp(b.mesh.scale.y, hidden ? Math.min(1.2, b.tall) : b.tall, 1 - Math.exp(-9 * dt));
+      city.setHeight(b, lerp(b.now, hidden ? Math.min(1.2, b.tall) : b.tall, 1 - Math.exp(-9 * dt)));
     }
 
     lootBeam.visible = cash.visible = Boolean(sim.loot);
@@ -258,7 +270,7 @@ export function createRenderer3D(canvas) {
     sparkGeo.attributes.position.needsUpdate = true;
     sparkGeo.attributes.color.needsUpdate = true;
 
-    if (governor.level > 0) composer.render(dt);
+    if (governor.level > 1) composer.render(dt);
     else gl.render(scene, camera);
   }
 
@@ -270,5 +282,5 @@ export function createRenderer3D(canvas) {
     v.applyMatrix4(camera.projectionMatrix);
     return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind };
   }
-  return { canvas, load, render, project, get quality() { return governor.level; } };
+  return { canvas, load, render, project, get drawCalls() { return gl.info.render.calls; }, get quality() { return governor.level; } };
 }

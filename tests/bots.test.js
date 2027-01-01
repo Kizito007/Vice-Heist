@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DISTRICTS } from '../src/districts/index.js';
+import { DISTRICTS, HEISTS } from '../src/districts/index.js';
 import { createSim } from '../src/sim/sim.js';
 import { createPlayerModel } from '../src/ai/playerModel.js';
 import { createBot } from '../src/ai/bot.js';
@@ -17,7 +17,7 @@ function play(district, seed, { model = createPlayerModel(), upgrades, driver = 
   return sim;
 }
 
-describe.each(DISTRICTS)('bot plays $id', (district) => {
+describe.each(HEISTS)('bot plays $id', (district) => {
   const runs = Array.from({ length: 10 }, (_, i) => play(district, i + 1, { upgrades: { speed: 1, armor: 1, nitro: 1 } }));
   it('always ends, and can be won', () => {
     expect(runs.every((r) => r.outcome)).toBe(true);

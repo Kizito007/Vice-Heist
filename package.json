@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
+    "voice-script": "node tools/voice-script.js",
     "measure": "node tools/measure.js",
     "test:e2e": "vite build && playwright test"
   },

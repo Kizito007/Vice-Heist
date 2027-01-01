@@ -8,7 +8,7 @@
  */
 const FEATURES = [
   'straight', 'left', 'right', 'uturn',
-  'towardDrop', 'towardPolice',
+  'towardDrop', 'towardThreat',
   'pressureStraight', 'pressureLeft', 'pressureRight',
   'repeatTurn'
 ];

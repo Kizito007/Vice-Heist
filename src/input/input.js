@@ -10,7 +10,7 @@ export function createInput({ onKey, touchRoot }) {
 
   addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (PREVENT.has(e.code)) e.preventDefault();
+    if (PREVENT.has(e.code) && !e.target.closest?.('button')) e.preventDefault(); // Space must still press buttons
     if (!e.repeat) onKey(e.code);
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
