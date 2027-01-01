@@ -50,7 +50,7 @@ function groundTexture(world) {
   });
 }
 
-const facade = (seed, tint) => paint(128, 256, (g, w, h) => {
+const facade = (seed, tint, neon) => paint(128, 256, (g, w, h) => {
   const rng = createRng(seed);
   g.fillStyle = '#0b0716'; g.fillRect(0, 0, w, h);
   for (let y = 6; y < h - 6; y += 16) {
@@ -62,6 +62,14 @@ const facade = (seed, tint) => paint(128, 256, (g, w, h) => {
       g.fillRect(x, y, 9, 9);
     }
   }
+  if (neon) { g.globalAlpha = 1; g.strokeStyle = tint; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4); }
+});
+
+/** Ribbed container side with a dark frame. */
+const corrugated = () => paint(128, 64, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, 0, 3, h); }
+  g.strokeStyle = '#2a2030'; g.lineWidth = 4; g.strokeRect(0, 0, w, h);
 });
 
 /** Builds the static scenery for a district. */
@@ -85,24 +93,19 @@ export function buildCity(world) {
   group.add(sea);
 
   const accents = [district.accent, '#ff3fb4', '#38e1ff', '#ffb347'];
-  const walls = accents.map((c, i) => {
-    const map = facade(i + 3, c);
-    return new THREE.MeshStandardMaterial({ color: 0x4a3a6e, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.9, roughness: 0.8 });
-  });
   const roof = new THREE.MeshStandardMaterial({ color: 0x241a3b, roughness: 0.9 });
-  const lines = accents.map((c) => new THREE.LineBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6) }));
-  const steel = [0xb5483a, 0x2f7f86, 0xc98a2d, 0x5a4a8a].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.25 }));
-
-  const seam = new THREE.LineBasicMaterial({ color: 0x150c22 });
-
-  const piece = (x, y, w, h, tall, mat, line) => {
-    const m = new THREE.Mesh(unitBox, mat);
-    m.scale.set(w * S, tall, h * S);
-    m.position.set((x + w / 2) * S, 0, (y + h / 2) * S);
-    if (line) m.add(new THREE.LineSegments(edgeBox, line));
-    group.add(m);
-    blocks.push({ mesh: m, tall, x, y, w, h });
-  };
+  const railLine = new THREE.LineBasicMaterial({ color: new THREE.Color(district.accent).multiplyScalar(1.6) });
+  let skins = [];
+  if (district.solid === 'building') {
+    skins = [false, true].flatMap((neon) => accents.map((c, i) => {
+      const wall = new THREE.MeshStandardMaterial({ color: 0x4a3a6e, emissive: 0xffffff, emissiveMap: facade(i + 3, c, neon), emissiveIntensity: 0.9, roughness: 0.8 });
+      return [wall, wall, roof, roof, wall, wall];
+    }));
+  } else if (district.solid === 'container') {
+    const map = corrugated();
+    skins = [0xc4574a, 0x3c929a, 0xd29a42, 0x6c5a9e].map((color) => new THREE.MeshStandardMaterial({ color, map, roughness: 0.7, metalness: 0.2 }));
+  }
+  const piece = (x, y, w, h, tall, skin) => blocks.push({ tall, now: tall, x, y, w, h, skin });
 
   for (const s of world.solids) {
     if (district.solid === 'water') {
@@ -110,7 +113,7 @@ export function buildCity(world) {
       pool.rotation.x = -Math.PI / 2;
       pool.position.set((s.x + s.w / 2) * S, 0.03, (s.y + s.h / 2) * S);
       group.add(pool);
-      const rail = new THREE.LineSegments(edgeBox, lines[0]);
+      const rail = new THREE.LineSegments(edgeBox, railLine);
       rail.scale.set(s.w * S, 1.1, s.h * S);
       rail.position.set((s.x + s.w / 2) * S, 0, (s.y + s.h / 2) * S);
       group.add(rail);
@@ -125,14 +128,37 @@ export function buildCity(world) {
       for (let j = 0; j < ny; j++) {
         const x = s.x + i * cw + 3;
         const y = s.y + j * ch + 3;
-        if (container) piece(x, y, cw - 6, ch - 6, 2.6 * (1 + rng.int(3)), rng.pick(steel), seam);
+        if (container) piece(x, y, cw - 6, ch - 6, 2.6 * (1 + rng.int(3)), rng.int(skins.length));
         else {
-          const c = rng.int(accents.length);
-          const wall = walls[c];
-          piece(x, y, cw - 6, ch - 6, 6 + rng.next() ** 2 * 20, [wall, wall, roof, roof, wall, wall], rng.next() < 0.45 ? lines[c] : null);
+          piece(x, y, cw - 6, ch - 6, 6 + rng.next() ** 2 * 20, rng.int(accents.length) + (rng.next() < 0.45 ? accents.length : 0));
         }
       }
     }
+  }
+
+  // One batch per skin, instead of one draw call per building.
+  const o = new THREE.Object3D();
+  const place = (b) => {
+    o.position.set((b.x + b.w / 2) * S, 0, (b.y + b.h / 2) * S);
+    o.rotation.set(0, 0, 0);
+    o.scale.set(b.w * S, b.now, b.h * S);
+    o.updateMatrix();
+    b.batch.setMatrixAt(b.index, o.matrix);
+  };
+  skins.forEach((skin, k) => {
+    const mine = blocks.filter((b) => b.skin === k);
+    if (!mine.length) return;
+    const batch = new THREE.InstancedMesh(unitBox, skin, mine.length);
+    mine.forEach((b, index) => { Object.assign(b, { batch, index }); place(b); });
+    batch.computeBoundingSphere();
+    group.add(batch);
+  });
+  /** Changes a building's drawn height. */
+  function setHeight(b, tall) {
+    if (Math.abs(tall - b.now) < 0.01) return;
+    b.now = tall;
+    place(b);
+    b.batch.instanceMatrix.needsUpdate = true;
   }
 
   // Palms line the outer kerb of open districts.
@@ -145,7 +171,7 @@ export function buildCity(world) {
     for (let x = 60; x < world.width; x += 210) spots.push([x, -14], [x, world.height + 14]);
     const trunks = new THREE.InstancedMesh(trunk, bark, spots.length);
     const leaves = new THREE.InstancedMesh(leaf, green, spots.length * 6);
-    const o = new THREE.Object3D();
+    o.scale.set(1, 1, 1);
     spots.forEach(([x, y], i) => {
       o.position.set(x * S, 0, y * S);
       o.rotation.y = 0; o.updateMatrix(); trunks.setMatrixAt(i, o.matrix);
@@ -153,7 +179,7 @@ export function buildCity(world) {
     });
     group.add(trunks, leaves);
   }
-  return { group, blocks };
+  return { group, blocks, setHeight };
 }
 
 /** Sunset dome with a banded sun. */

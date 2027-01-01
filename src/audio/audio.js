@@ -63,6 +63,15 @@ export function createAudio() {
   }
   function attach(sim) {
     sim.bus.on('loot', () => beep([660, 880, 1320]));
+    sim.bus.on('tigersArrive', () => beep([110, 104, 98], 0.25, 'sawtooth', 0.14));
+    sim.bus.on('stolen', () => beep([500, 380, 260], 0.1));
+    sim.bus.on('recovered', () => beep([660, 880, 1320]));
+    sim.bus.on('brawl', () => thud(0.7));
+    sim.bus.on('echoHit', (e) => { thud(1); beep(e.left > 0 ? [330, 440] : [440, 660, 880], 0.08); });
+    sim.bus.on('echoLoot', () => beep([500, 380, 260], 0.1));
+    sim.bus.on('hurry', () => beep([880, 880, 880], 0.14));
+    sim.bus.on('caught', () => beep([523, 659, 784, 1047, 1319], 0.13));
+    sim.bus.on('escaped', () => beep([300, 220, 150, 90], 0.18, 'sawtooth'));
     sim.bus.on('exitOpen', () => beep([523, 659, 784, 1047], 0.12));
     sim.bus.on('heat', (e) => beep(e.up ? [440, 330] : [330, 440], 0.14, 'sawtooth', 0.08));
     sim.bus.on('takedown', () => { thud(1); beep([200, 400, 800], 0.06); });

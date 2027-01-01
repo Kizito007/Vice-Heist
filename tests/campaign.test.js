@@ -3,6 +3,14 @@ import { createCampaign, priceOf } from '../src/campaign/campaign.js';
 import { DISTRICTS } from '../src/districts/index.js';
 import { LANGS } from '../src/ui/i18n.js';
 
+it('applies a story choice once, and carries its effect', () => {
+  const c = createCampaign(storage());
+  c.complete({ cash: 10000, takedowns: 0 });
+  expect(c.choose('docks', 'peace')).toBe(true);
+  expect(c.data.bank).toBe(5000);
+  expect(c.choose('docks', 'war')).toBe(false);
+  expect(c.effectFor('docks')).toMatchObject({ tigers: -1 });
+});
 const storage = () => {
   const m = new Map();
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
@@ -10,7 +18,7 @@ const storage = () => {
 it('moves through the districts, then wins', () => {
   const c = createCampaign(storage());
   const results = DISTRICTS.map(() => c.complete({ cash: 100, takedowns: 0 }));
-  expect(results).toEqual([false, false, false, true]);
+  expect(results).toEqual([false, false, false, false, true]);
 });
 it('charges for upgrades and refuses when broke', () => {
   const c = createCampaign(storage());

@@ -16,6 +16,12 @@ const en = {
   wall: 'You hit a wall too hard.', police: 'The police rammed you off the road.', traffic: 'You hit traffic.', retryText: 'You keep your upgrades. The police keep what they learned.',
   fCash: 'Cash taken', fDown: 'Takedowns', fGuess: 'Your turns they predicted', fBase: 'Guessing “straight” would get', bank: 'Bank: {cash}',
   speed: 'Engine', speedD: 'Higher top speed', armorD: 'Take more hits', nitroD: 'Bigger nitro tank', buy: 'Buy for {price}', max: 'Fully upgraded', level: 'Level {n} of 3',
+  tigers: 'The Tigers ran you off the road.', skip: 'Skip', nextLine: 'Next', brawl: 'Tigers and police collide!', rTigers: 'Orange vehicles in the area. Not ours.', stolen: 'Tigers took the cash. Ram them!', recovered: 'Recovered +{cash}', rotate: 'Turn your phone sideways for a better view',
+  echo: 'The Echo Hunt', armorEcho: 'Echo armour', echoTitle: 'Where Echo will go', huntClock: 'left', huntGoal: 'Cut Echo off and ram it', echoNext: 'Next: {turn} ({p}%)',
+  builtFrom: 'Built from {n} of your turns', builtNone: 'No record of your driving yet, so it mostly guesses',
+  hStart: 'Echo is moving. The pink road is where it will probably go.', hHit: 'Echo hit. Armour at {left}%.', hLoot: 'Echo took a drop. {n} seconds lost.', hTip: 'Head-on hits do the most damage.', hurry: 'Time is running out!',
+  caught: 'Echo stopped', caughtText: 'You beat a car that drives like you. Saber lost her best machine, so one less Tiger will be waiting on the Causeway.',
+  escaped: 'Echo got away', escapedText: 'It turned the way you would have. Try again, or move on and face the Tigers at full strength.', moveOn: 'Move on', fHits: 'Hits landed', fLeft: 'Time left', fTurns: 'Your turns it learned from', secs: '{n} s',
   no3d: '3D is not available here, so the game is using the 2D view.'
 };
 const ar = {
@@ -36,6 +42,12 @@ const ar = {
   wall: 'اصطدمت بالجدار بقوة.', police: 'صدمتك الشرطة.', traffic: 'اصطدمت بسيارة عابرة.', retryText: 'تحتفظ بالترقيات، وتحتفظ الشرطة بما تعلمته.',
   fCash: 'المال', fDown: 'الإسقاطات', fGuess: 'الانعطافات المتوقعة', fBase: 'نسبة تخمين «للأمام»', bank: 'الرصيد: {cash}',
   speed: 'المحرك', speedD: 'سرعة قصوى أعلى', armorD: 'تحمّل ضربات أكثر', nitroD: 'خزان نيترو أكبر', buy: 'شراء مقابل {price}', max: 'مكتمل', level: 'المستوى {n} من 3',
+  tigers: 'أخرجك النمور عن الطريق.', skip: 'تخطٍ', nextLine: 'التالي', brawl: 'تصادم بين النمور والشرطة!', rTigers: 'سيارات برتقالية في المنطقة. ليست لنا.', stolen: 'أخذ النمور المال. اصدمهم!', recovered: 'استرجعت +{cash}', rotate: 'أدر هاتفك أفقياً لرؤية أفضل',
+  echo: 'مطاردة إيكو', armorEcho: 'درع إيكو', echoTitle: 'إلى أين ستتجه إيكو', huntClock: 'متبقية', huntGoal: 'اقطع طريق إيكو واصدمها', echoNext: 'التالي: {turn} ({p}%)',
+  builtFrom: 'مبنية من {n} من انعطافاتك', builtNone: 'لا يوجد سجل لقيادتك بعد، لذا فهي تخمن غالباً',
+  hStart: 'إيكو تتحرك. الطريق الوردي هو مسارها المتوقع.', hHit: 'أصيبت إيكو. الدرع عند {left}%.', hLoot: 'أخذت إيكو المال. خسرت {n} ثوانٍ.', hTip: 'الصدمات الأمامية هي الأقوى.', hurry: 'الوقت ينفد!',
+  caught: 'توقفت إيكو', caughtText: 'هزمت سيارة تقود مثلك. خسرت سيبر أفضل آلاتها، لذا سينتظرك نمر أقل على الجسر.',
+  escaped: 'هربت إيكو', escapedText: 'انعطفت كما كنت ستفعل أنت. حاول مجدداً، أو تابع وواجه النمور بكامل قوتهم.', moveOn: 'تابع', fHits: 'الإصابات', fLeft: 'الوقت المتبقي', fTurns: 'انعطافاتك التي تعلمت منها', secs: '{n} ث',
   no3d: 'العرض ثلاثي الأبعاد غير متاح، لذا تعمل اللعبة بالعرض الثنائي.'
 };
 export const LANGS = { en, ar };
@@ -43,6 +55,10 @@ let lang = 'en';
 export function t(key, vars = {}) {
   return (LANGS[lang][key] ?? en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 }
+/** Picks a story line's text in the current language. */
+export const spoken = (line) => line[lang];
+export const pair = ([en2, ar2]) => (lang === 'ar' ? ar2 : en2);
+export const language = () => lang;
 export function toggleLang() {
   lang = lang === 'en' ? 'ar' : 'en';
   document.documentElement.lang = lang;

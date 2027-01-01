@@ -1,12 +1,13 @@
 import { DISTRICTS } from '../districts/index.js';
 import { createPlayerModel } from '../ai/playerModel.js';
+import { choiceOf } from '../story/script.js';
 
 const KEY = 'vice-heist-save-1';
 export const MAX_LEVEL = 3;
 export const UPGRADES = ['speed', 'armor', 'nitro'];
 export const priceOf = (level) => 3000 * (level + 1);
 
-const fresh = () => ({ district: 0, bank: 0, earned: 0, takedowns: 0, upgrades: { speed: 0, armor: 0, nitro: 0 }, model: null });
+const fresh = () => ({ district: 0, bank: 0, earned: 0, takedowns: 0, upgrades: { speed: 0, armor: 0, nitro: 0 }, model: null, choices: {}, echo: null });
 
 /** Progress across districts: money, upgrades and what the police have learned. */
 export function createCampaign(storage = globalThis.localStorage) {
@@ -37,6 +38,30 @@ export function createCampaign(storage = globalThis.localStorage) {
       if (!won) data.district++;
       save();
       return won;
+    },
+    /** Ends the police chapter, caught or not. The story goes on either way. */
+    finishHunt(sim) {
+      data.echo = sim.outcome;
+      return this.complete(sim);
+    },
+    /** Opens a chapter directly, for testing with ?chapter=. */
+    jump(id) {
+      const i = DISTRICTS.findIndex((d) => d.id === id);
+      if (i >= 0) data.district = i;
+    },
+    /** Records a story decision and applies its price, once per chapter. */
+    choose(chapter, id) {
+      const option = choiceOf(chapter)?.options.find((o) => o.id === id);
+      if (!option || data.choices[chapter]) return false;
+      data.choices[chapter] = id;
+      if (option.effect.bank) data.bank = Math.round(data.bank * option.effect.bank);
+      save();
+      return true;
+    },
+    /** What the story so far changes in this chapter's simulation. */
+    effectFor(chapter) {
+      if (chapter === 'causeway') return data.echo === 'caught' ? { tigers: -1 } : {};
+      return choiceOf(chapter)?.options.find((o) => o.id === data.choices[chapter])?.effect ?? {};
     },
     buy(kind) {
       const level = data.upgrades[kind];

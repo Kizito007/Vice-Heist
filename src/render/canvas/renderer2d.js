@@ -23,6 +23,7 @@ export function createRenderer2D(canvas) {
     cam = { x: sim.player.x, y: sim.player.y };
     sim.bus.on('loot', (e) => burst(e.x, e.y, '#ffd166', 24));
     sim.bus.on('takedown', (e) => burst(e.x, e.y, '#38e1ff', 30));
+    sim.bus.on('echoHit', (e) => burst(e.x, e.y, '#38e1ff', 30));
     sim.bus.on('impact', (e) => burst(e.x, e.y, '#ffb347', 8));
   }
   function car(c, alpha, body, roof, flash) {
@@ -33,7 +34,7 @@ export function createRenderer2D(canvas) {
     g.beginPath(); g.moveTo(18, 0); g.lineTo(150, -42); g.lineTo(150, 42); g.fill();
     g.fillStyle = body; g.fillRect(-22, -11, 44, 22);
     g.fillStyle = roof; g.fillRect(-11, -8, 20, 16);
-    if (flash) { g.fillStyle = Math.floor(clock * 8 + c.id) % 2 ? '#ff2a4d' : '#3f8cff'; g.fillRect(-3, -9, 5, 18); }
+    if (flash) { g.fillStyle = Math.floor(clock * 8 + (c.id ?? 0)) % 2 ? '#ff2a4d' : '#3f8cff'; g.fillRect(-3, -9, 5, 18); }
     g.restore();
   }
   function render(alpha, dt, { showBrain }) {
@@ -80,7 +81,10 @@ export function createRenderer2D(canvas) {
     if (sim.exitOpen) mark(world.nodes[world.exitNode], '#5dffa0', 50);
     for (const c of sim.traffic) car(c, alpha, '#8d7fae', '#3a2f55');
     for (const c of sim.police) car(c, alpha, '#e8eefc', '#17204a', c.stun <= 0);
-    car(player, alpha, '#ff3fb4', '#2b0f3a');
+    for (const c of sim.tigers) car(c, alpha, '#ff7a12', c.carrying ? '#ffd166' : '#120a10');
+    if (sim.echo) car(sim.echo, alpha, '#38e1ff', '#0b2c3a');
+    if (sim.mode === 'hunt') car(player, alpha, '#ffffff', '#17204a', true);
+    else car(player, alpha, '#ff3fb4', '#2b0f3a');
     if (player.nitroOn) burst(player.x - Math.cos(player.angle) * 24, player.y - Math.sin(player.angle) * 24, '#38e1ff', 1);
     sparks = sparks.filter((s) => (s.life -= dt) > 0);
     for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; g.globalAlpha = s.life * 2; g.fillStyle = s.color; g.fillRect(s.x - 3, s.y - 3, 6, 6); }
